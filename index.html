@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Suivi Santé">
+<meta name="theme-color" content="#ffffff">
+<title>Suivi Santé</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #eeede9;
+    --text: #1a1a18;
+    --text2: #6b6b68;
+    --text3: #9b9b98;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.18);
+    --accent: #1a1a18;
+    --accent-fg: #ffffff;
+    --green: #3B6D11;
+    --green-bg: #EAF3DE;
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+    --purple: #534AB7;
+    --purple-bg: #EEEDFE;
+    --radius: 10px;
+    --radius-sm: 7px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #262624;
+      --bg3: #313130;
+      --text: #f0efe9;
+      --text2: #a0a09d;
+      --text3: #6b6b68;
+      --border: rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.18);
+      --accent: #f0efe9;
+      --accent-fg: #1c1c1a;
+      --green-bg: #173404;
+      --green: #97C459;
+      --blue-bg: #042C53;
+      --blue: #85B7EB;
+      --amber-bg: #412402;
+      --amber: #EF9F27;
+      --red-bg: #501313;
+      --red: #F09595;
+      --purple-bg: #26215C;
+      --purple: #AFA9EC;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg3); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: var(--text); font-size: 16px; }
+  body { display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; background: var(--bg); min-height: 100vh; }
+
+  /* Header */
+  .app-header { padding: 54px 20px 12px; background: var(--bg); border-bottom: 0.5px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .app-header h1 { font-size: 20px; font-weight: 600; color: var(--text); }
+  .app-header .subtitle { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  /* Nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: var(--bg); border-top: 0.5px solid var(--border); display: flex; padding-bottom: var(--safe-bottom); z-index: 20; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px 8px; gap: 3px; font-size: 10px; color: var(--text3); background: none; border: none; cursor: pointer; transition: color 0.15s; }
+  .nav-item i { font-size: 22px; }
+  .nav-item.active { color: var(--accent); font-weight: 500; }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; padding: 16px 16px calc(80px + var(--safe-bottom)); }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Cards */
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+
+  /* Metric grid */
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  .metric-card { background: var(--bg2); border-radius: var(--radius-sm); padding: 12px 14px; }
+  .metric-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1.1; }
+  .metric-sub { font-size: 11px; color: var(--text2); margin-top: 3px; }
+
+  /* Forms */
+  .form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; color: var(--text2); }
+  input[type=text], input[type=number], input[type=date], select {
+    width: 100%; padding: 9px 12px; font-size: 14px; border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
+    -webkit-appearance: none; appearance: none; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%23888' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+
+  /* Buttons */
+  .btn { padding: 10px 18px; font-size: 14px; border-radius: var(--radius-sm); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); cursor: pointer; transition: all 0.15s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; width: 100%; padding: 12px; margin-top: 8px; font-size: 15px; }
+  .btn-primary:active { opacity: 0.85; }
+
+  /* Toggle */
+  .toggle-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  .toggle-btn { padding: 9px; font-size: 13px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; color: var(--text2); text-align: center; transition: all 0.15s; }
+  .toggle-btn.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+
+  /* Entry list */
+  .entry-list { display: flex; flex-direction: column; gap: 8px; }
+  .entry-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); }
+  .entry-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .icon-weight { background: var(--purple-bg); color: var(--purple); }
+  .icon-food { background: var(--green-bg); color: var(--green); }
+  .icon-sport { background: var(--blue-bg); color: var(--blue); }
+  .entry-body { flex: 1; min-width: 0; }
+  .entry-name { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-detail { font-size: 12px; color: var(--text2); }
+  .entry-right { text-align: right; flex-shrink: 0; }
+  .entry-value { font-size: 14px; font-weight: 500; color: var(--text); }
+  .entry-unit { font-size: 11px; color: var(--text2); }
+  .del-btn { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 18px; padding: 4px; margin-left: 4px; flex-shrink: 0; }
+  .del-btn:active { color: var(--red); }
+
+  /* Progress bar */
+  .progress-wrap { background: var(--bg2); border-radius: 99px; height: 7px; overflow: hidden; margin: 4px 0 12px; }
+  .progress-fill { height: 7px; border-radius: 99px; background: var(--green); transition: width 0.4s; }
+  .progress-fill.over { background: var(--red); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 32px 16px; color: var(--text3); font-size: 14px; }
+  .empty i { font-size: 40px; display: block; margin-bottom: 10px; opacity: 0.35; }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+
+  /* Info box */
+  .info-box { background: var(--blue-bg); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; color: var(--blue); line-height: 1.5; margin-bottom: 12px; }
+
+  /* Chart */
+  .chart-wrap { position: relative; width: 100%; height: 160px; }
+
+  /* Scenarios */
+  .scenario-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .scenario-row:last-child { border-bottom: none; }
+  .scenario-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-right: 10px; }
+  .scenario-body { flex: 1; }
+  .scenario-name { font-size: 13px; color: var(--text); }
+  .scenario-detail { font-size: 11px; color: var(--text2); }
+  .scenario-kcal { font-size: 14px; font-weight: 600; color: var(--text); min-width: 70px; text-align: right; }
+  .scenario-unit { font-size: 11px; color: var(--text2); font-weight: 400; }
+  .scenario-best { background: var(--bg2); margin: 0 -16px; padding: 10px 16px; }
+
+  /* Section divider */
+  .divider { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 8px; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: calc(80px + var(--safe-bottom) + 12px); left: 50%; transform: translateX(-50%) translateY(20px); background: var(--accent); color: var(--accent-fg); padding: 10px 20px; border-radius: 99px; font-size: 13px; font-weight: 500; opacity: 0; transition: all 0.3s; z-index: 100; white-space: nowrap; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1><i class="ti ti-heart-rate-monitor" style="font-size:20px;vertical-align:-2px;margin-right:6px;" aria-hidden="true"></i>Suivi Santé</h1>
+  <p class="subtitle" id="header-date"></p>
+</header>
+
+<main class="content">
+
+  <!-- PAGE : TABLEAU DE BORD -->
+  <div class="page active" id="page-dashboard">
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-label">Poids actuel</div>
+        <div class="metric-value" id="d-weight">—</div>
+        <div class="metric-sub" id="d-weight-diff">Aucune mesure</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">IMC</div>
+        <div class="metric-value" id="d-bmi">—</div>
+        <div class="metric-sub" id="d-bmi-cat">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Calories aujourd'hui</div>
+        <div class="metric-value" id="d-cal">0</div>
+        <div class="metric-sub" id="d-cal-goal">Objectif : — kcal</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Sport aujourd'hui</div>
+        <div class="metric-value" id="d-sport">0 min</div>
+        <div class="metric-sub" id="d-sport-cal">0 kcal brûlées</div>
+      </div>
+    </div>
+    <div class="progress-wrap"><div class="progress-fill" id="d-cal-bar" style="width:0%"></div></div>
+
+    <div class="divider">Activité récente</div>
+    <div class="entry-list" id="d-recent"></div>
+
+    <div class="divider" style="margin-top:20px;">Évolution du poids</div>
+    <div class="card" style="padding:12px;">
+      <div class="chart-wrap"><canvas id="weight-chart" role="img" aria-label="Courbe d'évolution du poids"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PAGE : POIDS -->
+  <div class="page" id="page-poids">
+    <div class="card">
+      <p class="card-title">Nouvelle mesure</p>
+      <div class="form-row">
+        <div class="form-group"><label>Poids (kg)</label><input type="number" id="w-kg" placeholder="75.0" step="0.1" min="30" max="300"></div>
+        <div class="form-group"><label>Date</label><input type="date" id="w-date"></div>
+      </div>
+      <div class="form-group"><label>Note (optionnel)</label><input type="text" id="w-note" placeholder="Ex : matin, à jeun…"></div>
+      <button class="btn btn-primary" onclick="addWeight()"><i class="ti ti-plus" aria-hidden="true"></i> Ajouter</button>
+    </div>
+    <div class="divider">Historique</div>
+    <div class="entry-list" id="w-list"></div>
+  </div>
+
+  <!-- PAGE : REPAS -->
+  <div class="page" id="page-repas">
+    <div class="card">
+      <p class="card-title">Ajouter un repas</p>
+      <div class="form-group" style="margin-bottom:10px;"><label>Aliment / Repas</label><input type="text" id="f-name" placeholder="Ex : Salade, yaourt, pâtes…"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Calories (kcal)</label><input type="number" id="f-cal" placeholder="350" min="0" max="5000"></div>
+        <div class="form-group"><label>Type de repas</label>
+          <select id="f-meal"><option>Petit-déjeuner</option><option>Déjeuner</option><option>Collation</option><option>Dîner</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Protéines (g)</label><input type="number" id="f-prot" placeholder="20" min="0"></div>
+        <div class="form-group"><label>Date</label><input type="date" id="f-date"></div>
+      </div>
+      <button class="btn btn-primary" onclick="addFood()"><i class="ti ti-plus" aria-hidden="true"></i> Ajouter</button>
+    </div>
+    <div class="divider">Aujourd'hui</div>
+    <div class="entry-list" id="f-list"></div>
+  </div>
+
+  <!-- PAGE : SPORT -->
+  <div class="page" id="page-sport">
+    <div class="card">
+      <p class="card-title">Ajouter une activité</p>
+      <div class="form-group" style="margin-bottom:10px;"><label>Activité</label>
+        <select id="s-type">
+          <option>Course à pied</option><option>Vélo</option><option>Natation</option>
+          <option>Musculation</option><option>Yoga / Pilates</option><option>Marche</option>
+          <option>HIIT</option><option>Autre</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Durée (min)</label><input type="number" id="s-dur" placeholder="30" min="1" max="600"></div>
+        <div class="form-group"><label>Calories brûlées</label><input type="number" id="s-cal" placeholder="250" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Intensité</label>
+          <select id="s-int"><option>Légère</option><option selected>Modérée</option><option>Intense</option></select>
+        </div>
+        <div class="form-group"><label>Date</label><input type="date" id="s-date"></div>
+      </div>
+      <button class="btn btn-primary" onclick="addSport()"><i class="ti ti-plus" aria-hidden="true"></i> Ajouter</button>
+    </div>
+    <div class="divider">Activités récentes</div>
+    <div class="entry-list" id="s-list"></div>
+  </div>
+
+  <!-- PAGE : CALCULATEUR -->
+  <div class="page" id="page-calc">
+    <div class="card">
+      <p class="card-title">Votre profil</p>
+      <div class="form-row">
+        <div class="form-group"><label>Âge</label><input type="number" id="c-age" placeholder="30" min="15" max="100"></div>
+        <div class="form-group"><label>Taille (cm)</label><input type="number" id="c-height" placeholder="170" min="100" max="250"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Poids actuel (kg)</label><input type="number" id="c-weight" placeholder="70" step="0.1" min="30" max="300"></div>
+        <div class="form-group"><label>Poids objectif (kg)</label><input type="number" id="c-goal" placeholder="65" step="0.1" min="30" max="300"></div>
+      </div>
+      <p class="card-title" style="margin-top:10px;">Sexe</p>
+      <div class="toggle-row">
+        <button class="toggle-btn active" id="btn-male" onclick="setGender('male')"><i class="ti ti-gender-male" aria-hidden="true"></i> Homme</button>
+        <button class="toggle-btn" id="btn-female" onclick="setGender('female')"><i class="ti ti-gender-female" aria-hidden="true"></i> Femme</button>
+      </div>
+      <p class="card-title">Niveau d'activité</p>
+      <div class="form-group" style="margin-bottom:10px;">
+        <select id="c-act">
+          <option value="1.2">Sédentaire — peu ou pas d'exercice</option>
+          <option value="1.375">Légèrement actif — 1 à 3 j/sem</option>
+          <option value="1.55" selected>Modérément actif — 3 à 5 j/sem</option>
+          <option value="1.725">Très actif — 6 à 7 j/sem</option>
+          <option value="1.9">Extrêmement actif — sport + travail physique</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="calcMetabolism()"><i class="ti ti-calculator" aria-hidden="true"></i> Calculer mes besoins</button>
+    </div>
+
+    <div id="calc-results" style="display:none;">
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-label">Métabolisme de base</div><div class="metric-value" id="r-bmr">—</div><div class="metric-sub">kcal/jour au repos</div></div>
+        <div class="metric-card"><div class="metric-label">Dépense totale (TDEE)</div><div class="metric-value" id="r-tdee">—</div><div class="metric-sub">kcal/jour avec activité</div></div>
+        <div class="metric-card"><div class="metric-label">IMC</div><div class="metric-value" id="r-bmi">—</div><div class="metric-sub" id="r-bmi-cat">—</div></div>
+        <div class="metric-card"><div class="metric-label">Objectif</div><div class="metric-value" id="r-diff">—</div><div class="metric-sub" id="r-diff-label">—</div></div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Scénarios caloriques</p>
+        <div id="r-scenarios"></div>
+      </div>
+
+      <div class="info-box">Formule Mifflin-St Jeor. 1 kg de graisse ≈ 7 700 kcal. Un déficit de 500 kcal/j = ~0,5 kg/semaine.</div>
+
+      <div class="card">
+        <p class="card-title">Durée estimée</p>
+        <div id="r-timeline" style="font-size:13px;color:var(--text2);line-height:1.7;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE : PROFIL -->
+  <div class="page" id="page-profil">
+    <div class="card">
+      <p class="card-title">Mon profil</p>
+      <div class="form-row">
+        <div class="form-group"><label>Taille (cm)</label><input type="number" id="p-height" placeholder="170" min="100" max="250"></div>
+        <div class="form-group"><label>Objectif calorique (kcal)</label><input type="number" id="p-cal-goal" placeholder="2000" min="500" max="6000"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Poids objectif (kg)</label><input type="number" id="p-weight-goal" placeholder="70" step="0.1" min="30" max="300"></div>
+        <div class="form-group"><label>Objectif sport (min/j)</label><input type="number" id="p-sport-goal" placeholder="30" min="0" max="600"></div>
+      </div>
+      <button class="btn btn-primary" onclick="saveProfile()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Sauvegarder</button>
+    </div>
+
+    <div class="card" style="margin-top:4px;">
+      <p class="card-title">À propos</p>
+      <p style="font-size:13px;color:var(--text2);line-height:1.6;">Application personnelle de suivi santé. Les données sont stockées localement sur votre appareil uniquement.</p>
+      <p style="font-size:12px;color:var(--text3);margin-top:8px;">Version 1.0 — Créée avec Claude</p>
+    </div>
+
+    <div class="card" style="border-color:var(--red-bg);">
+      <p class="card-title" style="color:var(--red);">Zone de danger</p>
+      <button class="btn" style="border-color:var(--red);color:var(--red);width:100%;margin-top:0;" onclick="clearData()"><i class="ti ti-trash" aria-hidden="true"></i> Effacer toutes les données</button>
+    </div>
+  </div>
+
+</main>
+
+<nav class="bottom-nav" role="navigation" aria-label="Navigation principale">
+  <button class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')">
+    <i class="ti ti-dashboard" aria-hidden="true"></i>Tableau
+  </button>
+  <button class="nav-item" id="nav-poids" onclick="showPage('poids')">
+    <i class="ti ti-scale" aria-hidden="true"></i>Poids
+  </button>
+  <button class="nav-item" id="nav-repas" onclick="showPage('repas')">
+    <i class="ti ti-salad" aria-hidden="true"></i>Repas
+  </button>
+  <button class="nav-item" id="nav-sport" onclick="showPage('sport')">
+    <i class="ti ti-run" aria-hidden="true"></i>Sport
+  </button>
+  <button class="nav-item" id="nav-calc" onclick="showPage('calc')">
+    <i class="ti ti-calculator" aria-hidden="true"></i>Calories
+  </button>
+  <button class="nav-item" id="nav-profil" onclick="showPage('profil')">
+    <i class="ti ti-user" aria-hidden="true"></i>Profil
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let DB = { weights: [], foods: [], sports: [], profile: { height: null, calGoal: 2000, weightGoal: null, sportGoal: 30 } };
+let gender = 'male';
+let wChart = null;
+
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+function load() {
+  try { const s = localStorage.getItem('sante_v1'); if (s) DB = JSON.parse(s); } catch(e) {}
+}
+
+function save() {
+  try { localStorage.setItem('sante_v1', JSON.stringify(DB)); } catch(e) {}
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'poids') renderWeightList();
+  if (name === 'repas') renderFoodList();
+  if (name === 'sport') renderSportList();
+  if (name === 'profil') loadProfileForm();
+}
+
+function setTodayDates() {
+  const t = today();
+  ['w-date','f-date','s-date'].forEach(id => { const el = document.getElementById(id); if (el) el.value = t; });
+  document.getElementById('header-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+}
+
+/* ---- PROFILE ---- */
+function saveProfile() {
+  DB.profile.height = parseFloat(document.getElementById('p-height').value) || null;
+  DB.profile.calGoal = parseInt(document.getElementById('p-cal-goal').value) || 2000;
+  DB.profile.weightGoal = parseFloat(document.getElementById('p-weight-goal').value) || null;
+  DB.profile.sportGoal = parseInt(document.getElementById('p-sport-goal').value) || 30;
+  save();
+  toast('✓ Profil sauvegardé');
+}
+function loadProfileForm() {
+  if (DB.profile.height) document.getElementById('p-height').value = DB.profile.height;
+  document.getElementById('p-cal-goal').value = DB.profile.calGoal;
+  if (DB.profile.weightGoal) document.getElementById('p-weight-goal').value = DB.profile.weightGoal;
+  document.getElementById('p-sport-goal').value = DB.profile.sportGoal;
+}
+function clearData() {
+  if (!confirm('Effacer toutes les données ? Cette action est irréversible.')) return;
+  DB = { weights: [], foods: [], sports: [], profile: { height: null, calGoal: 2000, weightGoal: null, sportGoal: 30 } };
+  save();
+  toast('Données effacées');
+  renderDashboard();
+}
+
+/* ---- POIDS ---- */
+function addWeight() {
+  const w = parseFloat(document.getElementById('w-kg').value);
+  const d = document.getElementById('w-date').value;
+  const n = document.getElementById('w-note').value.trim();
+  if (!w || !d) { toast('⚠ Remplissez poids et date'); return; }
+  DB.weights.push({ w, date: d, note: n });
+  DB.weights.sort((a,b) => a.date.localeCompare(b.date));
+  document.getElementById('w-kg').value = '';
+  document.getElementById('w-note').value = '';
+  save();
+  renderWeightList();
+  toast('✓ Mesure ajoutée');
+}
+function deleteWeight(i) {
+  if (!confirm('Supprimer cette mesure ?')) return;
+  DB.weights.splice(i, 1);
+  save();
+  renderWeightList();
+}
+function renderWeightList() {
+  const el = document.getElementById('w-list');
+  if (!DB.weights.length) { el.innerHTML = '<div class="empty"><i class="ti ti-scale"></i>Aucune mesure</div>'; return; }
+  el.innerHTML = [...DB.weights].reverse().map((e, ri) => {
+    const i = DB.weights.length - 1 - ri;
+    return `<div class="entry-item">
+      <div class="entry-icon icon-weight"><i class="ti ti-scale" aria-hidden="true"></i></div>
+      <div class="entry-body">
+        <div class="entry-name">${e.w.toFixed(1)} kg</div>
+        <div class="entry-detail">${fmtDate(e.date)}${e.note ? ' · ' + e.note : ''}</div>
+      </div>
+      <button class="del-btn" onclick="deleteWeight(${i})" aria-label="Supprimer"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </div>`;
+  }).join('');
+}
+
+/* ---- REPAS ---- */
+function addFood() {
+  const name = document.getElementById('f-name').value.trim();
+  const cal = parseInt(document.getElementById('f-cal').value) || 0;
+  const meal = document.getElementById('f-meal').value;
+  const prot = parseInt(document.getElementById('f-prot').value) || 0;
+  const date = document.getElementById('f-date').value;
+  if (!name || !date) { toast('⚠ Remplissez nom et date'); return; }
+  DB.foods.push({ name, cal, meal, prot, date });
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-cal').value = '';
+  document.getElementById('f-prot').value = '';
+  save();
+  renderFoodList();
+  toast('✓ Repas ajouté');
+}
+function deleteFood(i) {
+  if (!confirm('Supprimer ce repas ?')) return;
+  DB.foods.splice(i, 1);
+  save();
+  renderFoodList();
+}
+function renderFoodList() {
+  const el = document.getElementById('f-list');
+  const t = today();
+  const items = DB.foods.map((e,i) => ({...e, _i:i})).filter(e => e.date === t);
+  if (!items.length) { el.innerHTML = '<div class="empty"><i class="ti ti-salad"></i>Aucun repas aujourd\'hui</div>'; return; }
+  el.innerHTML = items.map(e => `<div class="entry-item">
+    <div class="entry-icon icon-food"><i class="ti ti-salad" aria-hidden="true"></i></div>
+    <div class="entry-body">
+      <div class="entry-name">${e.name}</div>
+      <div class="entry-detail">${e.meal}${e.prot ? ' · ' + e.prot + 'g protéines' : ''}</div>
+    </div>
+    <div class="entry-right"><div class="entry-value">${e.cal}</div><div class="entry-unit">kcal</div></div>
+    <button class="del-btn" onclick="deleteFood(${e._i})" aria-label="Supprimer"><i class="ti ti-trash" aria-hidden="true"></i></button>
+  </div>`).join('');
+}
+
+/* ---- SPORT ---- */
+function addSport() {
+  const type = document.getElementById('s-type').value;
+  const dur = parseInt(document.getElementById('s-dur').value) || 0;
+  const cal = parseInt(document.getElementById('s-cal').value) || 0;
+  const intensity = document.getElementById('s-int').value;
+  const date = document.getElementById('s-date').value;
+  if (!dur || !date) { toast('⚠ Remplissez durée et date'); return; }
+  DB.sports.push({ type, dur, cal, intensity, date });
+  document.getElementById('s-dur').value = '';
+  document.getElementById('s-cal').value = '';
+  save();
+  renderSportList();
+  toast('✓ Activité ajoutée');
+}
+function deleteSport(i) {
+  if (!confirm('Supprimer cette activité ?')) return;
+  DB.sports.splice(i, 1);
+  save();
+  renderSportList();
+}
+function renderSportList() {
+  const el = document.getElementById('s-list');
+  if (!DB.sports.length) { el.innerHTML = '<div class="empty"><i class="ti ti-run"></i>Aucune activité</div>'; return; }
+  el.innerHTML = [...DB.sports].reverse().map((e, ri) => {
+    const i = DB.sports.length - 1 - ri;
+    return `<div class="entry-item">
+      <div class="entry-icon icon-sport"><i class="ti ti-run" aria-hidden="true"></i></div>
+      <div class="entry-body">
+        <div class="entry-name">${e.type}</div>
+        <div class="entry-detail">${fmtDate(e.date)} · ${e.intensity}</div>
+      </div>
+      <div class="entry-right"><div class="entry-value">${e.dur} min</div><div class="entry-unit">${e.cal ? e.cal + ' kcal' : ''}</div></div>
+      <button class="del-btn" onclick="deleteSport(${i})" aria-label="Supprimer"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </div>`;
+  }).join('');
+}
+
+/* ---- DASHBOARD ---- */
+function renderDashboard() {
+  const t = today();
+  const lastW = DB.weights.length ? DB.weights[DB.weights.length-1] : null;
+  const prevW = DB.weights.length > 1 ? DB.weights[DB.weights.length-2] : null;
+
+  if (lastW) {
+    document.getElementById('d-weight').textContent = lastW.w.toFixed(1) + ' kg';
+    if (prevW) {
+      const diff = lastW.w - prevW.w;
+      document.getElementById('d-weight-diff').textContent = (diff > 0 ? '+' : '') + diff.toFixed(1) + ' kg';
+    } else {
+      document.getElementById('d-weight-diff').textContent = 'Première mesure';
+    }
+    if (DB.profile.height) {
+      const bmi = lastW.w / ((DB.profile.height/100)**2);
+      document.getElementById('d-bmi').textContent = bmi.toFixed(1);
+      let cat = 'Normal', col = 'var(--green)';
+      if (bmi < 18.5) { cat = 'Insuffisance'; col = 'var(--blue)'; }
+      else if (bmi > 30) { cat = 'Obésité'; col = 'var(--red)'; }
+      else if (bmi > 25) { cat = 'Surpoids'; col = 'var(--amber)'; }
+      document.getElementById('d-bmi-cat').textContent = cat;
+      document.getElementById('d-bmi-cat').style.color = col;
+    } else {
+      document.getElementById('d-bmi').textContent = '—';
+      document.getElementById('d-bmi-cat').textContent = 'Entrez votre taille';
+    }
+  }
+
+  const todayCal = DB.foods.filter(f => f.date === t).reduce((s,f) => s + (f.cal||0), 0);
+  const calGoal = DB.profile.calGoal || 2000;
+  document.getElementById('d-cal').textContent = todayCal;
+  document.getElementById('d-cal-goal').textContent = 'Objectif : ' + calGoal + ' kcal';
+  const pct = Math.min(100, Math.round((todayCal/calGoal)*100));
+  const bar = document.getElementById('d-cal-bar');
+  bar.style.width = pct + '%';
+  bar.className = 'progress-fill' + (todayCal > calGoal ? ' over' : '');
+
+  const tSports = DB.sports.filter(s => s.date === t);
+  document.getElementById('d-sport').textContent = tSports.reduce((s,e) => s + e.dur, 0) + ' min';
+  document.getElementById('d-sport-cal').textContent = tSports.reduce((s,e) => s + (e.cal||0), 0) + ' kcal brûlées';
+
+  const all = [
+    ...DB.weights.map(e => ({...e, _type:'weight'})),
+    ...DB.foods.map(e => ({...e, _type:'food'})),
+    ...DB.sports.map(e => ({...e, _type:'sport'}))
+  ].sort((a,b) => b.date.localeCompare(a.date)).slice(0,6);
+
+  const rec = document.getElementById('d-recent');
+  if (!all.length) {
+    rec.innerHTML = '<div class="empty"><i class="ti ti-clipboard-list"></i>Aucune entrée pour l\'instant</div>';
+  } else {
+    rec.innerHTML = all.map(e => {
+      if (e._type === 'weight') return `<div class="entry-item"><div class="entry-icon icon-weight"><i class="ti ti-scale" aria-hidden="true"></i></div><div class="entry-body"><div class="entry-name">${e.w.toFixed(1)} kg</div><div class="entry-detail">${fmtDate(e.date)}</div></div></div>`;
+      if (e._type === 'food') return `<div class="entry-item"><div class="entry-icon icon-food"><i class="ti ti-salad" aria-hidden="true"></i></div><div class="entry-body"><div class="entry-name">${e.name}</div><div class="entry-detail">${fmtDate(e.date)} · ${e.meal}</div></div><div class="entry-right"><div class="entry-value">${e.cal}</div><div class="entry-unit">kcal</div></div></div>`;
+      if (e._type === 'sport') return `<div class="entry-item"><div class="entry-icon icon-sport"><i class="ti ti-run" aria-hidden="true"></i></div><div class="entry-body"><div class="entry-name">${e.type}</div><div class="entry-detail">${fmtDate(e.date)}</div></div><div class="entry-right"><div class="entry-value">${e.dur} min</div></div></div>`;
+    }).join('');
+  }
+
+  if (wChart) { wChart.destroy(); wChart = null; }
+  const canvas = document.getElementById('weight-chart');
+  if (DB.weights.length > 1) {
+    const pts = DB.weights.slice(-12);
+    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    wChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: pts.map(w => fmtDate(w.date)),
+        datasets: [{ label: 'Poids (kg)', data: pts.map(w => w.w), borderColor: '#534AB7', backgroundColor: 'rgba(83,74,183,0.08)', fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#534AB7', borderWidth: 2 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font: { size: 10 }, maxRotation: 35, color: isDark ? '#a0a09d' : '#6b6b68' }, grid: { display: false } },
+          y: { ticks: { font: { size: 10 }, color: isDark ? '#a0a09d' : '#6b6b68' }, grid: { color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } }
+        }
+      }
+    });
+  }
+}
+
+/* ---- CALCULATEUR ---- */
+function setGender(g) {
+  gender = g;
+  document.getElementById('btn-male').className = 'toggle-btn' + (g === 'male' ? ' active' : '');
+  document.getElementById('btn-female').className = 'toggle-btn' + (g === 'female' ? ' active' : '');
+}
+
+function calcMetabolism() {
+  const age = parseFloat(document.getElementById('c-age').value);
+  const h = parseFloat(document.getElementById('c-height').value);
+  const w = parseFloat(document.getElementById('c-weight').value);
+  const gw = parseFloat(document.getElementById('c-goal').value);
+  const act = parseFloat(document.getElementById('c-act').value);
+  if (!age || !h || !w) { toast('⚠ Remplissez âge, taille et poids'); return; }
+
+  const bmr = gender === 'male' ? (10*w + 6.25*h - 5*age + 5) : (10*w + 6.25*h - 5*age - 161);
+  const tdee = bmr * act;
+  const bmi = w / ((h/100)**2);
+
+  document.getElementById('r-bmr').textContent = Math.round(bmr) + ' kcal';
+  document.getElementById('r-tdee').textContent = Math.round(tdee) + ' kcal';
+  document.getElementById('r-bmi').textContent = bmi.toFixed(1);
+
+  let bmiCat = 'Normal', bmiCol = 'var(--green)';
+  if (bmi < 18.5) { bmiCat = 'Insuffisance'; bmiCol = 'var(--blue)'; }
+  else if (bmi > 30) { bmiCat = 'Obésité'; bmiCol = 'var(--red)'; }
+  else if (bmi > 25) { bmiCat = 'Surpoids'; bmiCol = 'var(--amber)'; }
+  document.getElementById('r-bmi-cat').textContent = bmiCat;
+  document.getElementById('r-bmi-cat').style.color = bmiCol;
+
+  if (gw) {
+    const diff = gw - w;
+    document.getElementById('r-diff').textContent = (diff > 0 ? '+' : '') + diff.toFixed(1) + ' kg';
+    document.getElementById('r-diff-label').textContent = diff < 0 ? 'à perdre' : diff > 0 ? 'à prendre' : 'objectif atteint';
+  } else {
+    document.getElementById('r-diff').textContent = '—';
+    document.getElementById('r-diff-label').textContent = 'non défini';
+  }
+
+  let bestName = null;
+  if (gw) {
+    const diff = gw - w;
+    if (Math.abs(diff) < 0.5) bestName = 'Maintien';
+    else if (diff < 0) bestName = Math.abs(diff) > 5 ? 'Perte modérée' : 'Perte légère';
+    else bestName = diff > 5 ? 'Prise modérée' : 'Prise légère';
+  }
+
+  const scenarios = [
+    { name:'Perte rapide', detail:'−750 kcal/j · ~0,7 kg/sem', kcal: Math.round(tdee-750), dot:'#E24B4A' },
+    { name:'Perte modérée', detail:'−500 kcal/j · ~0,5 kg/sem', kcal: Math.round(tdee-500), dot:'#D85A30' },
+    { name:'Perte légère', detail:'−250 kcal/j · ~0,25 kg/sem', kcal: Math.round(tdee-250), dot:'#EF9F27' },
+    { name:'Maintien', detail:'Poids stable', kcal: Math.round(tdee), dot:'#888780' },
+    { name:'Prise légère', detail:'+250 kcal/j · ~0,25 kg/sem', kcal: Math.round(tdee+250), dot:'#5DCAA5' },
+    { name:'Prise modérée', detail:'+500 kcal/j · ~0,5 kg/sem', kcal: Math.round(tdee+500), dot:'#1D9E75' },
+  ];
+
+  document.getElementById('r-scenarios').innerHTML = scenarios.map(s => {
+    const isBest = s.name === bestName;
+    return `<div class="scenario-row${isBest ? ' scenario-best' : ''}">
+      <div class="scenario-dot" style="background:${s.dot}"></div>
+      <div class="scenario-body">
+        <div class="scenario-name" style="${isBest ? 'font-weight:600;' : ''}">${s.name}${isBest ? ' ✓' : ''}</div>
+        <div class="scenario-detail">${s.detail}</div>
+      </div>
+      <div class="scenario-kcal">${s.kcal}<br><span class="scenario-unit">kcal/j</span></div>
+    </div>`;
+  }).join('');
+
+  if (gw) {
+    const diff = Math.abs(gw - w);
+    const total = diff * 7700;
+    const wMod = Math.ceil(total / (500*7));
+    const wLight = Math.ceil(total / (250*7));
+    const dir = gw < w ? 'perdre' : 'prendre';
+    document.getElementById('r-timeline').innerHTML =
+      `Pour <strong>${dir} ${diff.toFixed(1)} kg</strong> :<br>` +
+      `• Rythme modéré (±500 kcal/j) : <strong>~${wMod} semaines</strong><br>` +
+      `• Rythme léger (±250 kcal/j) : <strong>~${wLight} semaines</strong><br><br>` +
+      `<span style="font-size:11px;color:var(--text3);">Estimations indicatives. Le corps s'adapte et les résultats varient.</span>`;
+  } else {
+    document.getElementById('r-timeline').textContent = 'Entrez un poids objectif pour voir la durée estimée.';
+  }
+
+  document.getElementById('calc-results').style.display = 'block';
+}
+
+/* ---- INIT ---- */
+load();
+setTodayDates();
+renderDashboard();
+</script>
+</body>
+</html>
